@@ -11,12 +11,10 @@ Upon opening the game, a puzzle is ready for you to solve. If you wish to play a
 ### Auto candidates feature:
 Checking the auto-candidates box will visualize all the possible candidate values of each cell on that cell if there is no value in that cell. 
 
-## Known Limitations:
-### Plan to fix:
+### Known Limitations:
 * Slow load times on launch
 * Slow load times on board generation
-
-### Not yet planned:
+### Plan to fix:
 * Dancing Links approach
 * Bitmasking integers for logical board representation
 
