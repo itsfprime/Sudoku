@@ -56,6 +56,14 @@ public class Cell {
         button.setText(value == 0 || value == 10 ? "" : value + "");
     }
 
+    public void setButtonForeground(Color color){
+        button.setForeground(color);
+    }
+
+    public void setButtonBackground(Color color){
+        button.setBackground(color);
+    }
+
     public CellButton getButton(){
         return button;
     }
@@ -69,7 +77,6 @@ public class Cell {
     }
 
     // Create a 3x3 grid of characters
-    // Track a pointer through character array
     // Track a pointer through candidates array
     // If value at pointer in candidates array is not equal to the absolute position(0-9) of value at pointer in character array, that character is a space
     // Otherwise, that character is candidates at candidates pointer
