@@ -5,9 +5,11 @@ import java.awt.*;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.KeyListener;
+import java.util.Hashtable;
 
 public class GUIController {
     private final Board board;
+    private boolean autoCandidates;
     private JPanel masterPanel;
     private JPanel boardPanel;
     private JPanel candidatesPanel;
@@ -15,7 +17,7 @@ public class GUIController {
     private JLabel mistakesText;
     private JLabel selectedText;
     private static final int CANDIDATE_BUTTONS_COUNT = 10;
-    private static final Dimension FRAME_SIZE = new Dimension(800, 800);
+    private static final Dimension FRAME_SIZE = new Dimension(800, 850);
     private int mistakes;
     private int selected;
 
@@ -125,7 +127,7 @@ public class GUIController {
         });
 
         mainFrame.pack();
-        mainFrame.setMinimumSize(new Dimension(mainFrame.getWidth(), mainFrame.getHeight() + 225));
+        mainFrame.setMinimumSize(new Dimension((int)(mainFrame.getWidth() / 1.2), mainFrame.getHeight() + 200));
         mainFrame.setVisible(true);
     }
 
@@ -154,7 +156,7 @@ public class GUIController {
     }
 
     private void refreshCandidates() {
-        boolean on = SudokuCommons.autoCandidates.get();
+        boolean on = autoCandidates;
         for (Cell[] row : board.getBoard()) {
             for (Cell cell : row) {
                 cell.setCandidates(board.getCandidates(cell));
@@ -168,23 +170,8 @@ public class GUIController {
         controlPanel.setBackground(Color.LIGHT_GRAY);
         Font controlPanelFont = new Font("Arial", Font.PLAIN, 18);
         Dimension textBoxSize = new Dimension(120, 35);
-
-        JButton newPuzzleButton = new JButton("New Puzzle");
-        newPuzzleButton.setBackground(Color.BLACK);
-        newPuzzleButton.setForeground(Color.LIGHT_GRAY);
-        newPuzzleButton.setFont(controlPanelFont);
-        newPuzzleButton.setPreferredSize(new Dimension(150,  35));
-        newPuzzleButton.setFocusable(false);
-
-        newPuzzleButton.addActionListener(_ -> new SwingWorker<>() {
-            @Override
-            protected Object doInBackground() {
-                newPuzzleButton.setEnabled(false);
-                newBoardAsync();
-                newPuzzleButton.setEnabled(true);
-                return newPuzzleButton;
-            }
-        }.execute());
+        JButton newPuzzleButton = getPuzzleButton(controlPanelFont);
+        JButton solvePuzzleButton = getSolvePuzzleButton(controlPanelFont);
 
         mistakesText = new JLabel("Mistakes: " + mistakes);
         mistakesText.setFont(controlPanelFont);
@@ -200,24 +187,104 @@ public class GUIController {
         autoCandidatesToggle.setFont(controlPanelFont);
         autoCandidatesToggle.setFocusable(false);
         autoCandidatesToggle.setBackground(Color.LIGHT_GRAY);
-        autoCandidatesToggle.setSelected(SudokuCommons.autoCandidates.get());
+        autoCandidatesToggle.setSelected(autoCandidates);
         if(autoCandidatesToggle.isSelected()) refreshCandidates();
 
         autoCandidatesToggle.addActionListener(_ -> {
-            SudokuCommons.autoCandidates.set(autoCandidatesToggle.isSelected());
+            autoCandidates = autoCandidatesToggle.isSelected();
             refreshCandidates();
         });
 
-        JLabel clueCountText = new JLabel("Clues: " + board.countClues());
+        JLabel clueCountText = new JLabel("Clues: " + board.getClueCount());
         clueCountText.setFont(controlPanelFont);
         clueCountText.setPreferredSize(textBoxSize);
         clueCountText.setFocusable(false);
 
+        JLabel tentativeClueText = new JLabel(board.getClueCount() + "");
+        tentativeClueText.setFont(controlPanelFont);
+        tentativeClueText.setFont(new Font(controlPanelFont.getFontName(), controlPanelFont.getStyle(), controlPanelFont.getSize() - 4));
+        tentativeClueText.setFocusable(false);
+
+        JSlider clueCountSlider = new JSlider(JSlider.HORIZONTAL, 17, 40, board.getClueCount());
+        clueCountSlider.setMajorTickSpacing(10);
+        clueCountSlider.setMinorTickSpacing(1);
+        clueCountSlider.setPaintTicks(true);
+        clueCountSlider.setPaintLabels(true);
+        clueCountSlider.addChangeListener(_ -> {
+            board.setClueCount(clueCountSlider.getValue());
+            tentativeClueText.setText(board.getClueCount() + "");
+        });
+        Hashtable<Integer, JLabel> labelTable = new Hashtable<>();
+        labelTable.put(17, new JLabel("17"));
+        labelTable.put(25, new JLabel("25"));
+        labelTable.put(31, new JLabel("Clue Count"));
+        labelTable.put(40, new JLabel("40"));
+        clueCountSlider.setLabelTable(labelTable);
+        clueCountSlider.setFont(controlPanelFont);
+        clueCountSlider.setBackground(Color.LIGHT_GRAY);
+        clueCountSlider.setForeground(Color.BLACK);
+        clueCountSlider.setFocusable(false);
+
         controlPanel.add(newPuzzleButton);
+        controlPanel.add(solvePuzzleButton);
         controlPanel.add(mistakesText);
         controlPanel.add(selectedText);
         controlPanel.add(clueCountText);
         controlPanel.add(autoCandidatesToggle);
+        controlPanel.add(clueCountSlider);
+        controlPanel.add(tentativeClueText);
+    }
+
+    private JButton getSolvePuzzleButton(Font controlPanelFont) {
+        JButton solvePuzzleButton = new JButton("Solve Puzzle");
+        solvePuzzleButton.setBackground(Color.BLACK);
+        solvePuzzleButton.setForeground(Color.LIGHT_GRAY);
+        solvePuzzleButton.setFont(controlPanelFont);
+        solvePuzzleButton.setPreferredSize(new Dimension(150, 35));
+        solvePuzzleButton.setFocusable(false);
+        solvePuzzleButton.addActionListener(_ -> {
+            SwingWorker<Object, Void> sw = new SwingWorker<>() {
+                @Override
+                protected Object doInBackground(){
+                    for(Cell[] row : board.getBoard()){
+                        for(Cell c : row){
+                            if(c.getVal() != c.getCorrectVal()){
+                                c.setVal(c.getCorrectVal());
+                                c.setButtonForeground(Color.CYAN);
+                                c.setButtonBackground(new Color(89, 0, 4));
+                            }
+                        }
+                    }
+                    return null;
+                }
+            };
+            sw.execute();
+        });
+        return solvePuzzleButton;
+    }
+
+    private JButton getPuzzleButton(Font controlPanelFont) {
+        JButton newPuzzleButton = new JButton("New Puzzle");
+        newPuzzleButton.setBackground(Color.BLACK);
+        newPuzzleButton.setForeground(Color.LIGHT_GRAY);
+        newPuzzleButton.setFont(controlPanelFont);
+        newPuzzleButton.setPreferredSize(new Dimension(150,  35));
+        newPuzzleButton.setFocusable(false);
+        newPuzzleButton.addActionListener(_ -> {
+            updateMistakesText();
+            newPuzzleButton.setEnabled(false);
+            SwingWorker<Object, Void> sw = new SwingWorker<>() {
+                @Override
+                protected Object doInBackground() {
+                    newBoardAsync();
+                    return null;
+                }
+            };
+            sw.execute();
+            newPuzzleButton.setEnabled(true);
+            mistakes = 0;
+        });
+        return newPuzzleButton;
     }
 
     public void updateMistakesText(){
@@ -291,18 +358,23 @@ public class GUIController {
                 }
                 if(!curr.isClue()){
                     curr.getButton().addActionListener(_ -> {
-                        System.out.printf("(%d, %d): Clicked!\nSelected: %d\n", curr.getRow(), curr.getCol(), selected);
+                        int init = curr.getVal();
                         curr.setVal(selected);
-                        if(selected != curr.getCorrectVal() && selected != 10){
+                        if(init == 10 && selected != curr.getCorrectVal() && selected != 10){
                             curr.getButton().setForeground(Color.RED);
                             incrementMistakes();
+                        }
+                        if(selected != curr.getCorrectVal() && selected != 10){
+                            curr.getButton().setForeground(Color.RED);
+                            if(init != curr.getVal()) incrementMistakes();
                         }
                         else{
                             curr.getButton().setForeground(Color.CYAN);
                         }
+                        curr.setCandidatesVisible(false);
+                        if(selected == 10 && curr.getVal() == 10) curr.setCandidatesVisible(true);
                         highlightCells();
                         refreshCandidates();
-                        System.out.printf("Selected: %d\nCorrect: %d\n", selected, curr.getCorrectVal());
                     });
                 }
                 else{

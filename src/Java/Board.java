@@ -1,9 +1,6 @@
 package Java;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Random;
 
 public class Board {
     private Cell[][] cells;
@@ -11,29 +8,51 @@ public class Board {
     public static final int ROWS = 9;
     // Cols span top to bottom
     public static final int COLS = 9;
-    private static final Random RANDOM = new Random();
+    private static final int DIG_BUDGET = 2000;
+    private int clueCount;
     private Solver solver;
 
-    public Board(){}
+    public Board(){
+        this.clueCount = 23;
+    }
+
+    public void setClueCount(int clueCount){
+        if(clueCount < 17) clueCount = 23;
+        this.clueCount = clueCount;
+    }
+
+    public int getClueCount(){
+        return clueCount;
+    }
 
     public void setSolver(){
         solver = new Solver();
     }
 
     public void generateBoard() {
-        cells = new Cell[ROWS][COLS];
-        recGen(1, 1);
-        for(Cell[] row : cells){
-            for(Cell c : row) c.setCorrectVal(c.getVal());
-        }
-        setSolver();
-        setPuzzle(SudokuCommons.clueCount);
+        generatePuzzle(clueCount);
     }
 
     public void generatePuzzle(int targetClues) {
+        if (solver == null) setSolver();
         do {
-            generateBoard();
+            buildFullBoard();
         } while (!setPuzzle(targetClues));
+    }
+
+    private void buildFullBoard() {
+        int[][] full = new int[ROWS][COLS];
+        solver.fillRandom(full);
+        cells = new Cell[ROWS][COLS];
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                Cell cell = new Cell(r + 1, c + 1, 0);
+                cell.setButton(full[r][c]);
+                cell.setVal(full[r][c]);
+                cell.setCorrectVal(full[r][c]);
+                cells[r][c] = cell;
+            }
+        }
     }
 
     public boolean validBoard(){
@@ -46,100 +65,23 @@ public class Board {
         return solver.isValid();
     }
 
-    public int countClues(){
-        int c = 0;
-        for(int i = 0; i < ROWS; i++){
-            for(int k = 0; k < COLS; k++){
-                if(cells[i][k].isClue()) c++;
-            }
-        }
-        return c;
-    }
-
-    /**
-     * Attempt to remove values until values remaining reaches target clue value.
-     * @param targetClues The desired amount of remaining clue values on the board
-     * @return board's ability to be solved with given clue count
-     */
+    /** Digs the board's solution down to targetClues; false means this board can't reach it. */
     public boolean setPuzzle(int targetClues) {
-        List<Cell> untried = new ArrayList<>();
-        // All cells are untried
-        for (Cell[] row : cells) untried.addAll(Arrays.asList(row));
+        int[][] grid = new int[ROWS][COLS];
+        for (int r = 0; r < ROWS; r++)
+            for (int c = 0; c < COLS; c++)
+                grid[r][c] = cells[r][c].getCorrectVal();
 
-        while (getNonZeroElements() > targetClues && !untried.isEmpty()) {
-            Cell curr = untried.remove(RANDOM.nextInt(untried.size()));
+        if (!solver.dig(grid, targetClues, DIG_BUDGET)) return false;
 
-            int initial = curr.getVal();
-            curr.setVal(0);
-            if (solver.getSolutions(this) != 1) {
-                curr.setVal(initial);   // removal broke uniqueness, keep it
+        for (int r = 0; r < ROWS; r++) {
+            for (int c = 0; c < COLS; c++) {
+                Cell cell = cells[r][c];
+                cell.setVal(grid[r][c]);
+                if (cell.isClue() == (grid[r][c] == 0)) cell.toggleIsClue();
             }
         }
-
-        if (getNonZeroElements() > targetClues) return false;  // couldn't reach target
-
-        for (Cell[] row : cells)
-            for (Cell c : row)
-                if (c.getVal() != 0 && !c.isClue()) c.toggleIsClue();
         return true;
-    }
-
-    public int getNonZeroElements(){
-        int nonZeroElements = ROWS * COLS;
-        for(int i = 0; i < ROWS; i++){
-            for(int k = 0; k < COLS; k++){
-                if(cells[i][k].getVal() == 0) nonZeroElements--;
-            }
-        }
-        return nonZeroElements;
-    }
-
-    private boolean recGen(int row, int col) {
-        // Past the last row means every cell was filled successfully.
-        if (row > ROWS) {
-            return true;
-        }
-
-        if (cells[row - 1][col - 1] == null) {
-            cells[row - 1][col - 1] = new Cell(row, col, 0);
-        }
-
-        Cell curr = cells[row - 1][col - 1];
-        curr.setVal(0);
-
-        ArrayList<Integer> candidates = getCandidates(curr);
-
-        if (candidates.isEmpty()) {
-            return false;
-        }
-
-        // Debug
-        //System.out.println("Valid candidates (" + row + ", " + col + "): " + candidates.size());
-
-        // Advance to the next cell.
-        int nextRow = row;
-        int nextCol = col + 1;
-        if (nextCol > COLS) {
-            nextRow++;
-            nextCol = 1;
-        }
-
-        int initialValue = curr.getVal();
-        while (!candidates.isEmpty()) {
-            int randomIndex = RANDOM.nextInt(candidates.size());
-            int candidate = candidates.remove(randomIndex);
-            curr.setVal(candidate);
-
-            if (recGen(nextRow, nextCol)) {
-                curr.setButton(candidate);
-                return true;
-            }
-        }
-
-        // Every candidate led to a dead end; undo this choice.
-        curr.setVal(0);
-        curr.setButton(initialValue);
-        return false;
     }
 
     public ArrayList<Integer> getCandidates(Cell curr){
